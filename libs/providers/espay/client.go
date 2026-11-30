@@ -129,10 +129,7 @@ func (c *Client) doAt(ctx context.Context, base, method, path string, in, out an
 	req.Header.Set("X-EXTERNAL-ID", externalID())
 	req.Header.Set("CHANNEL-ID", c.cfg.ChannelID)
 
-	debug := os.Getenv("ESPAY_DEBUG") != ""
-	if debug {
-		log.Printf("[espay] %s %s\nheaders: %v\nbody: %s\nstringToSign: %s", method, req.URL, req.Header, body, stringToSign(method, path, body, ts))
-	}
+	logRequest(req, body)
 
 	res, e := c.http.Do(req)
 	if e != nil {
@@ -143,13 +140,23 @@ func (c *Client) doAt(ctx context.Context, base, method, path string, in, out an
 	if e != nil {
 		return e
 	}
-	if debug {
-		log.Printf("[espay] response http %d: %s", res.StatusCode, raw)
-	}
+	log.Printf("[espay] response %s %s\nhttp %d\n%s", method, path, res.StatusCode, raw)
 	if e = json.Unmarshal(raw, out); e != nil {
 		return fmt.Errorf("espay %s: http %d: %w", path, res.StatusCode, e)
 	}
 	return nil
+}
+
+var loggedHeaders = []string{"Content-Type", "X-TIMESTAMP", "X-SIGNATURE", "X-PARTNER-ID", "X-EXTERNAL-ID", "CHANNEL-ID"}
+
+func logRequest(req *http.Request, body []byte) {
+	var b strings.Builder
+	fmt.Fprintf(&b, "[espay] request\n%s %s\n\nheader\n", req.Method, req.URL)
+	for _, k := range loggedHeaders {
+		fmt.Fprintf(&b, "%s:%s\n", k, req.Header.Get(k))
+	}
+	fmt.Fprintf(&b, "\nbody\n%s", body)
+	log.Print(b.String())
 }
 
 type snapResponse struct {
