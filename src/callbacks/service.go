@@ -81,6 +81,11 @@ func (s *CallbackService) process(ev *providers.CallbackEvent, log *models.Callb
 	ev.Bill = bill
 
 	if p.Status == models.StatusPaid {
+		// A second PAID notification for a settled bill is a double payment;
+		// ESPAY UAT expects it to be rejected rather than acknowledged.
+		if ev.Status == models.StatusPaid {
+			return providers.ErrAlreadyPaid
+		}
 		return nil
 	}
 	if ev.Status == models.StatusPending {

@@ -106,6 +106,8 @@ func vaPaymentResponse(ev *providers.CallbackEvent, err error) (int, any) {
 		code, rc, msg = 400, "4002501", "Invalid Field Format"
 	case errors.Is(err, providers.ErrPaymentNotFound):
 		code, rc, msg = 404, "4042512", "Bill not found"
+	case errors.Is(err, providers.ErrAlreadyPaid):
+		code, rc, msg = 404, "4042514", "Paid Bill"
 	case errors.Is(err, providers.ErrAmountMismatch):
 		code, rc, msg = 404, "4042513", "Invalid Amount"
 	case errors.Is(err, providers.ErrPaymentExpired):

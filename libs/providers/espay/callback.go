@@ -88,6 +88,8 @@ func (c *Client) CallbackResponse(ev *providers.CallbackEvent, err error) (int, 
 		code, rc, msg = 400, "4005201", "Invalid Field Format"
 	case errors.Is(err, providers.ErrPaymentNotFound):
 		code, rc, msg = 404, "4045201", "Transaction Not Found"
+	case errors.Is(err, providers.ErrAlreadyPaid):
+		code, rc, msg = 404, "4045214", "Paid Bill"
 	case errors.Is(err, providers.ErrAmountMismatch):
 		code, rc, msg = 404, "4045213", "Invalid Amount"
 	case errors.Is(err, providers.ErrPaymentExpired):
