@@ -42,16 +42,32 @@ func (c *Client) ParseCallback(r *http.Request, body []byte) (*providers.Callbac
 		return ev, providers.ErrInvalidRequest
 	}
 
+	snapVA := inquiry || ev.Endpoint == endpointVAPayment
+	if snapVA {
+		for _, h := range []string{"X-TIMESTAMP", "X-SIGNATURE", "X-PARTNER-ID", "X-EXTERNAL-ID", "CHANNEL-ID"} {
+			if strings.TrimSpace(r.Header.Get(h)) == "" {
+				return ev, providers.MissingField(h)
+			}
+		}
+	}
 	ts := r.Header.Get("X-TIMESTAMP")
 	if !freshTimestamp(ts) || !c.verify(r.Method, r.URL.Path, body, ts, r.Header.Get("X-SIGNATURE")) {
 		return ev, providers.ErrInvalidSignature
 	}
-	if inquiry {
-		return ev, c.parseInquiry(ev, body)
-	}
-
-	if ev.Endpoint == endpointVAPayment {
-		return ev, c.parseVAPayment(ev, body)
+	if snapVA {
+		var e error
+		if inquiry {
+			e = c.parseInquiry(ev, body)
+		} else {
+			e = c.parseVAPayment(ev, body)
+		}
+		if e != nil {
+			return ev, e
+		}
+		if !c.externalIDs.claim(r.Header.Get("X-PARTNER-ID") + "|" + r.Header.Get("X-EXTERNAL-ID")) {
+			return ev, providers.ErrConflict
+		}
+		return ev, nil
 	}
 
 	var in qrisNotify

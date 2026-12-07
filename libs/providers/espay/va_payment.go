@@ -63,16 +63,30 @@ func isVAPayment(body []byte) bool {
 
 func (c *Client) parseVAPayment(ev *providers.CallbackEvent, body []byte) error {
 	var in vaPaymentRequest
-	if json.Unmarshal(body, &in) != nil || in.PaymentRequestID == "" || in.TotalAmount == nil {
+	if json.Unmarshal(body, &in) != nil {
 		return providers.ErrInvalidRequest
+	}
+	if e := validateVAFields(in.PartnerServiceID, in.CustomerNo, in.VirtualAccountNo, "paymentRequestId", in.PaymentRequestID); e != nil {
+		return e
+	}
+	if in.TotalAmount == nil || in.TotalAmount.Value == "" {
+		return providers.MissingField("totalAmount.value")
+	}
+	if in.AdditionalInfo.TransactionStatus == "" {
+		return providers.MissingField("additionalInfo.transactionStatus")
 	}
 	st, ok := mapVAPaymentStatus(in.AdditionalInfo.TransactionStatus)
 	if !ok {
-		return providers.ErrInvalidRequest
+		return providers.InvalidField("additionalInfo.transactionStatus")
 	}
 	amt, e := parseAmount(in.TotalAmount.Value)
 	if e != nil {
-		return providers.ErrInvalidRequest
+		return providers.InvalidField("totalAmount.value")
+	}
+	if in.TrxDateTime != "" {
+		if _, e := parseTS(in.TrxDateTime); e != nil {
+			return providers.InvalidField("trxDateTime")
+		}
 	}
 	ev.ProviderRef, ev.Amount, ev.Status = in.VirtualAccountNo, amt, st
 	if st == models.StatusPaid {
@@ -103,15 +117,19 @@ func vaPaymentResponse(ev *providers.CallbackEvent, err error) (int, any) {
 	case errors.Is(err, providers.ErrInvalidSignature):
 		code, rc, msg = 401, "4012500", "Unauthorized Signature"
 	case errors.Is(err, providers.ErrInvalidRequest):
-		code, rc, msg = 400, "4002501", "Invalid Field Format"
+		code, rc, msg = 400, "4002501", fieldMsg("Invalid Field Format", err)
+	case errors.Is(err, providers.ErrMissingField):
+		code, rc, msg = 400, "4002502", fieldMsg("Missing Mandatory Field", err)
+	case errors.Is(err, providers.ErrConflict):
+		code, rc, msg = 409, "4092500", "Conflict"
 	case errors.Is(err, providers.ErrPaymentNotFound):
 		code, rc, msg = 404, "4042512", "Bill not found"
 	case errors.Is(err, providers.ErrAlreadyPaid):
-		code, rc, msg = 404, "4042514", "Paid Bill"
+		code, rc, msg = 404, "4042514", "Bill has been paid"
 	case errors.Is(err, providers.ErrAmountMismatch):
 		code, rc, msg = 404, "4042513", "Invalid Amount"
 	case errors.Is(err, providers.ErrPaymentExpired):
-		code, rc, msg = 404, "4042519", "Invalid Bill/Virtual Account"
+		code, rc, msg = 404, "4042519", "Bill expired"
 	default:
 		code, rc, msg = 500, "5002500", "General Error"
 	}

@@ -23,6 +23,7 @@ func TestInquiryCallback(t *testing.T) {
 	r := httptest.NewRequest("POST", path, strings.NewReader(string(body)))
 	r.Header.Set("X-TIMESTAMP", ts)
 	r.Header.Set("X-SIGNATURE", sig)
+	setSNAPHeaders(r)
 	ev, e := c.ParseCallback(r, body)
 	if e != nil || ev.Type != providers.CallbackInquiry || ev.ProviderRef != "JXP123" {
 		t.Fatalf("parse: %v %+v", e, ev)

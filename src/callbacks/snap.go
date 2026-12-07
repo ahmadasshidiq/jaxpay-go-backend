@@ -1,6 +1,8 @@
 package callbacks
 
 import (
+	"time"
+
 	"jaxpay-go-backend/libs/helpers"
 
 	"github.com/gin-gonic/gin"
@@ -108,6 +110,7 @@ func (c *CallbackController) handleEspay(x *gin.Context) {
 		return
 	}
 	code, v, e := c.Service.handle("espay", x.Request, b)
+	x.Header("X-TIMESTAMP", time.Now().In(time.FixedZone("WIB", 7*3600)).Format("2006-01-02T15:04:05-07:00"))
 	if e != nil {
 		helpers.RespondError(x, module, 500, e)
 		return

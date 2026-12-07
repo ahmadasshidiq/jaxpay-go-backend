@@ -23,8 +23,16 @@ func isInquiryPath(p string) bool { return strings.HasSuffix(p, "/inquiry") }
 func (c *Client) parseInquiry(ev *providers.CallbackEvent, body []byte) error {
 	ev.Type, ev.Endpoint = providers.CallbackInquiry, endpointVAInquiry
 	var in inquiryRequest
-	if json.Unmarshal(body, &in) != nil || in.VirtualAccountNo == "" || in.InquiryRequestID == "" {
+	if json.Unmarshal(body, &in) != nil {
 		return providers.ErrInvalidRequest
+	}
+	if e := validateVAFields(in.PartnerServiceID, in.CustomerNo, in.VirtualAccountNo, "inquiryRequestId", in.InquiryRequestID); e != nil {
+		return e
+	}
+	if in.TrxDateInit != "" {
+		if _, e := parseTS(in.TrxDateInit); e != nil {
+			return providers.InvalidField("trxDateInit")
+		}
 	}
 	ev.ProviderRef = in.VirtualAccountNo
 	return nil
@@ -47,13 +55,17 @@ func inquiryResponse(ev *providers.CallbackEvent, err error) (int, any) {
 	case errors.Is(err, providers.ErrInvalidSignature):
 		code, rc, msg = 401, "4012400", "Unauthorized Signature"
 	case errors.Is(err, providers.ErrInvalidRequest):
-		code, rc, msg = 400, "4002401", "Invalid Field Format"
+		code, rc, msg = 400, "4002401", fieldMsg("Invalid Field Format", err)
+	case errors.Is(err, providers.ErrMissingField):
+		code, rc, msg = 400, "4002402", fieldMsg("Missing Mandatory Field", err)
+	case errors.Is(err, providers.ErrConflict):
+		code, rc, msg = 409, "4092400", "Conflict"
 	case errors.Is(err, providers.ErrPaymentNotFound):
 		code, rc, msg = 404, "4042412", "Bill not found"
 	case errors.Is(err, providers.ErrAlreadyPaid):
-		code, rc, msg = 404, "4042414", "Paid Bill"
+		code, rc, msg = 404, "4042414", "Bill has been paid"
 	case errors.Is(err, providers.ErrPaymentExpired):
-		code, rc, msg = 404, "4042419", "Invalid Bill/Virtual Account"
+		code, rc, msg = 404, "4042419", "Bill expired"
 	default:
 		code, rc, msg = 500, "5002400", "General Error"
 	}

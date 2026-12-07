@@ -37,6 +37,7 @@ type Client struct {
 	http        *http.Client
 	privKey     *rsa.PrivateKey
 	espayPubKey *rsa.PublicKey
+	externalIDs externalIDs
 }
 
 func New(cfg config.EspayConfig) (*Client, error) {

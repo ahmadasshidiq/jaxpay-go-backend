@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -28,6 +29,7 @@ func TestVAPaymentCallback(t *testing.T) {
 		r := httptest.NewRequest("POST", path, strings.NewReader(string(body)))
 		r.Header.Set("X-TIMESTAMP", ts)
 		r.Header.Set("X-SIGNATURE", sig)
+		setSNAPHeaders(r)
 		return c.ParseCallback(r, body)
 	}
 
@@ -53,7 +55,7 @@ func TestVAPaymentCallback(t *testing.T) {
 			t.Fatalf("%s: %v %+v", s, e, ev)
 		}
 	}
-	if _, e := send("", ""); e != providers.ErrInvalidRequest {
+	if _, e := send("", ""); !errors.Is(e, providers.ErrMissingField) {
 		t.Fatalf("missing status: %v", e)
 	}
 	ev, e = send("S", "AAAA")

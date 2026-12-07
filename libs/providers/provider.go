@@ -39,7 +39,30 @@ var (
 	ErrAlreadyPaid      = errors.New("payment already paid")
 	ErrPaymentExpired   = errors.New("payment expired or closed")
 	ErrAmountMismatch   = errors.New("amount mismatch")
+	ErrMissingField     = errors.New("missing mandatory field")
+	ErrConflict         = errors.New("duplicate external id")
 )
+
+// FieldError names the request field behind ErrMissingField or ErrInvalidRequest.
+type FieldError struct {
+	Err   error
+	Field string
+}
+
+func (e *FieldError) Error() string { return e.Err.Error() + ": " + e.Field }
+func (e *FieldError) Unwrap() error { return e.Err }
+
+func MissingField(f string) error { return &FieldError{ErrMissingField, f} }
+func InvalidField(f string) error { return &FieldError{ErrInvalidRequest, f} }
+
+// FieldName returns the field named by err, or "".
+func FieldName(err error) string {
+	var fe *FieldError
+	if errors.As(err, &fe) {
+		return fe.Field
+	}
+	return ""
+}
 
 type CreateVARequest struct {
 	ProviderRef   string
